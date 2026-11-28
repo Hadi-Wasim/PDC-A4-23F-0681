@@ -1,0 +1,19 @@
+$ mpirun -np 4 ./bin/prog2c_matvec
+=== Program 2C: y = A.x, M = 8, p = 4 (2 rows per process) ===
+A[i][j] = i + j:
+  [ 0  1  2  3  4  5  6  7 ]
+  [ 1  2  3  4  5  6  7  8 ]
+  [ 2  3  4  5  6  7  8  9 ]
+  [ 3  4  5  6  7  8  9 10 ]
+  [ 4  5  6  7  8  9 10 11 ]
+  [ 5  6  7  8  9 10 11 12 ]
+  [ 6  7  8  9 10 11 12 13 ]
+  [ 7  8  9 10 11 12 13 14 ]
+x = [1, 2, 3, 4, 5, 6, 7, 8]
+  Process 0: rows 0..1 -> local y = [168, 204]
+  Process 1: rows 2..3 -> local y = [240, 276]
+  Process 2: rows 4..5 -> local y = [312, 348]
+  Process 3: rows 6..7 -> local y = [384, 420]
+Parallel y (MPI_Gather) = [168, 204, 240, 276, 312, 348, 384, 420]
+Serial   y (reference) = [168, 204, 240, 276, 312, 348, 384, 420]
+Max |parallel - serial| = 0 -> PASS

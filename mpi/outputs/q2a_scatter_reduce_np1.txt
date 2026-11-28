@@ -1,0 +1,8 @@
+$ mpirun -np 1 ./bin/prog2a_scatter_reduce
+=== Program 2A: parallel array sum, N = 1000000, p = 1 ===
+Each process received 1000000 elements via MPI_Scatter
+  Process 0: elements 1..1000000  local sum = 500000500000  (ok)
+Global sum (MPI_Reduce) = 500000500000
+Expected  N*(N+1)/2     = 500000500000
+Verification: PASS
+Elapsed time of parallel section (scatter + local sum + reduce): 0.005742 s
