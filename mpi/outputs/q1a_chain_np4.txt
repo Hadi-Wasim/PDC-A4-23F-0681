@@ -1,0 +1,6 @@
+$ mpirun -np 4 ./bin/prog1a_chain
+Process 0: initialized x = 42, sent 42 to P1 (tag 100)
+Process 1: received 42 from P0 (tag 100), computed 42 * 2 = 84, sent 84 to P2 (tag 200)
+Process 2: received 84 from P1 (tag 200), computed 84 + 10 = 94, sent 94 to P3 (tag 300)
+Process 3: received 94 from P2 (tag 300) -> FINAL VALUE = 94
+Process 3: chain 42 -> 84 -> 94 verified (PASS)

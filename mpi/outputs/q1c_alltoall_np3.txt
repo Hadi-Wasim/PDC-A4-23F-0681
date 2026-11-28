@@ -1,0 +1,6 @@
+$ mpirun -np 3 ./bin/prog1c_alltoall
+=== Program 1C: all-to-all exchange with MPI_Send/MPI_Recv, p = 3 ===
+Process 0: local_data = [0, 1, 2]   recv_buf = [0, 10, 20]   check recv_buf[i] == i*10 + 0 : PASS
+Process 1: local_data = [10, 11, 12]   recv_buf = [1, 11, 21]   check recv_buf[i] == i*10 + 1 : PASS
+Process 2: local_data = [20, 21, 22]   recv_buf = [2, 12, 22]   check recv_buf[i] == i*10 + 2 : PASS
+Verification over all 3 processes: 0 mismatches -> PASS
