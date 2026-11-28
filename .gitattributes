@@ -1,0 +1,4 @@
+# Keep LF line endings so shell scripts and C sources work inside Linux/WSL
+* text=auto eol=lf
+*.png binary
+*.pdf binary
