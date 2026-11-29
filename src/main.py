@@ -7,6 +7,8 @@
                -> results/raw_timings.csv  (workload, n, p, run, time_sec)
 2. Metrics     speedup, efficiency, cost, overhead, serial fraction
                -> results/metrics.csv + table in the terminal   (metrics.py)
+3. Plots       execution time, speedup, efficiency, overhead, dashboard
+               -> figures/*.png                                  (plot.py)
 
 Useful options:  --skip-bench (reuse raw_timings.csv), --runs, --sizes, --procs
 """
@@ -60,7 +62,7 @@ def run_benchmarks(sizes: list[int], procs: list[int], runs: int, seed: int) -> 
               [("pi_parallel", n, p) for n in sizes for p in procs]
     order_rng = random.Random(seed)
 
-    print(f"[1/2] Benchmarking Monte-Carlo pi  (sizes={sizes}, p={procs}, runs={runs})")
+    print(f"[1/3] Benchmarking Monte-Carlo pi  (sizes={sizes}, p={procs}, runs={runs})")
     print(f"  starting and warming up worker pools for p = {procs} ...")
     pools = {p: Pool(processes=p) for p in procs}
     try:
@@ -124,6 +126,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--skip-bench", action="store_true",
                     help="reuse the existing results/raw_timings.csv")
     ap.add_argument("--results-dir", type=Path, default=ROOT / "results")
+    ap.add_argument("--figures-dir", type=Path, default=ROOT / "figures")
     return ap.parse_args()
 
 
@@ -141,7 +144,7 @@ def main() -> None:
     if args.skip_bench:
         if not raw_csv.exists():
             sys.exit(f"--skip-bench given but {raw_csv} does not exist")
-        print(f"[1/2] Skipping benchmark, reusing {display_path(raw_csv)}")
+        print(f"[1/3] Skipping benchmark, reusing {display_path(raw_csv)}")
     else:
         sizes = sorted({int(s) for s in args.sizes})
         procs = sorted(set(args.procs))
@@ -151,11 +154,15 @@ def main() -> None:
         print(f"  benchmark finished in {time.perf_counter() - t0:.1f} s")
 
     # Imported here (not at module top) so spawned pool workers, which
-    # re-import this file, do not pay for loading pandas.
+    # re-import this file, do not pay for loading pandas/matplotlib.
     import metrics
+    import plot
 
-    print("\n[2/2] Computing metrics")
+    print("\n[2/3] Computing metrics")
     metrics.main(raw_csv, metrics_csv)
+
+    print("\n[3/3] Generating plots")
+    plot.main(metrics_csv, args.figures_dir)
     print("\nDone.")
 
 
