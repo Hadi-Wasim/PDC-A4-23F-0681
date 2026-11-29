@@ -2,6 +2,9 @@
 
     i    exec_time_vs_p.png    Execution time T_P vs p, one line per n
     ii   speedup_vs_p.png      Speedup vs p, with the ideal linear speedup (dashed)
+    iii  efficiency_vs_p.png   Efficiency vs p, one line per n
+    iv   overhead_vs_p.png     Total overhead T_o vs p, one line per n
+    v    dashboard.png         All four plots as subplots of one figure
 
 Run on its own:  python src/plot.py
 """
@@ -100,9 +103,41 @@ def plot_speedup(ax, df):
     ax.legend(loc="upper left")
 
 
+def plot_efficiency(ax, df, target: float = 0.6):
+    _series(ax, df, "efficiency")
+    ax.axhline(1.0, linestyle="--", color=MUTED, linewidth=1.2, label="Ideal (E = 1)", zorder=2)
+    ax.axhline(target, linestyle=":", color=INK_2, linewidth=1.2, label=f"Target E = {target}", zorder=2)
+    _p_axis(ax, sorted(df.p.unique()))
+    ax.set_ylim(0, max(1.1, float(df.efficiency.max()) + 0.05))
+    ax.set_ylabel("Efficiency E = S / p (fraction)")
+    ax.set_title("Efficiency vs. p")
+    ax.legend(loc="lower left")
+
+
+def plot_overhead(ax, df):
+    # T_o spans ~1e-4 s to ~1 s, so a log axis is needed. At p = 1 the parallel
+    # and serial runs do identical work, so T_o is ~0 and timing noise can make
+    # it slightly negative; such points cannot sit on a log axis and are left
+    # out (and counted in a note) rather than distorting the scale.
+    positive = df[df.overhead > 0]
+    _series(ax, positive, "overhead")
+    _p_axis(ax, sorted(df.p.unique()))
+    ax.set_yscale("log")
+    ax.set_ylabel("Total overhead T_o = p*T_P - T_S (s, log scale)")
+    ax.set_title("Total overhead vs. p")
+    ax.legend(title="Problem size", title_fontsize=9, loc="lower right")
+    dropped = df[df.overhead <= 0]
+    if not dropped.empty:
+        pts = ", ".join(f"p={int(r.p)}, {n_label(int(r.n))}" for r in dropped.itertuples())
+        ax.text(0.01, 0.99, f"T_o <= 0 (timing noise) not shown: {pts}", transform=ax.transAxes,
+                ha="left", va="top", fontsize=8, color=MUTED)
+
+
 PLOTS = [
     ("exec_time_vs_p.png", plot_exec_time),
     ("speedup_vs_p.png", plot_speedup),
+    ("efficiency_vs_p.png", plot_efficiency),
+    ("overhead_vs_p.png", plot_overhead),
 ]
 
 
@@ -113,13 +148,23 @@ def main(metrics_path: Path | None = None, figures_dir: Path | None = None) -> l
     df = pd.read_csv(metrics_path)
     written = []
 
-    for filename, draw in PLOTS:                       # plots i - ii
+    for filename, draw in PLOTS:                       # plots i - iv
         fig, ax = plt.subplots(figsize=(7.2, 4.6), layout="constrained")
         draw(ax, df)
         out = figures_dir / filename
         fig.savefig(out)
         plt.close(fig)
         written.append(out)
+
+    fig, axes = plt.subplots(2, 2, figsize=(13, 9), layout="constrained")   # plot v
+    for ax, (_, draw) in zip(axes.flat, PLOTS):
+        draw(ax, df)
+    fig.suptitle("Monte-Carlo pi: serial vs. multiprocessing performance dashboard",
+                 fontsize=14, fontweight="bold", color=INK, x=0.01, ha="left")
+    out = figures_dir / "dashboard.png"
+    fig.savefig(out)
+    plt.close(fig)
+    written.append(out)
 
     for path in written:
         print(f"  -> {path}")
