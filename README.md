@@ -31,7 +31,54 @@ PDC-A4-23F-0681/
 
 # Question 3 — Parallel Performance Analyzer
 
-_In progress: serial vs. parallel Monte-Carlo π, metrics engine and automated plots._
+## Project description
+
+The analyzer implements **Option 3 – Monte-Carlo estimation of π with n samples** in a serial and a
+parallel version, times both for every combination of problem size n ∈ {10⁶, 10⁷, 10⁸} and worker count
+p ∈ {1, 2, 4, 8} (5 repetitions each, median used), computes the standard parallel-performance metrics,
+and plots them automatically.
+
+n random points are thrown into the unit square; the fraction inside the quarter circle x² + y² ≤ 1 tends to
+π/4, so π ≈ 4·hits/n.
+
+| Version | Implementation |
+|---|---|
+| **Serial (T_S)** | Fastest single-threaded kernel found after benchmarking variants: NumPy **SFC64** bit generator, **float32** samples, all arithmetic **in-place** on reusable blocks of 32 768 points (no temporaries, working set stays in L2 cache). ≈ 4.5 ns/sample — about 3× faster than the straightforward `default_rng().random(n)` version. |
+| **Parallel (T_P)** | `multiprocessing.Pool` with p worker processes. n is split into p near-equal shares; each worker runs the *same* kernel on its share with an independent random stream (`SeedSequence.spawn`); the parent sums the p hit counts (reduction). |
+
+**Timing methodology** (`src/main.py`)
+
+* One persistent pool per p is started and warmed up **before** timing — process start-up is a one-time cost
+  (like `MPI_Init`). The timed region is partition → dispatch → compute → reduction.
+* Repetitions run in **rounds** (every configuration once per round) and the order inside each round is
+  **shuffled** with a seeded RNG, so drifts (turbo budget, temperature, background tasks) and order effects
+  spread evenly over all configurations instead of biasing one of them.
+* `time.perf_counter()` wall-clock time; the **median of 5 runs** is used for every metric.
+
+## Machine specifications
+
+| | |
+|---|---|
+| CPU | Intel® Core™ i7-10750H @ 2.60 GHz (Comet Lake-H, Turbo Boost up to 5.0 GHz) |
+| Cores / threads | 6 physical cores / 12 hardware threads (Hyper-Threading) |
+| Cache | 256 KiB L2 per core, 12 MiB shared L3 |
+| RAM | 32 GB (31.8 GB usable) |
+| OS | Windows 11 Pro (build 26300) |
+| Software | Python 3.14.7 · NumPy 2.5.2 · pandas 3.0.5 · Matplotlib 3.11.1 |
+| Power state during the run | Laptop on **battery**, Windows *Balanced* power plan |
+| MPI (Q1/Q2) | WSL2 Ubuntu 26.04 LTS · Open MPI 5.0.10 · gcc 15.2.0 |
+
+## Install and run
+
+```bash
+pip install -r requirements.txt
+python src/main.py
+```
+
+That single command benchmarks every (n, p) combination, writes `results/raw_timings.csv` and
+`results/metrics.csv`, prints the metrics tables, and regenerates every figure in `figures/`.
+Optional flags: `--skip-bench` (reuse the existing raw timings), `--runs`, `--sizes`, `--procs`.
+`python src/metrics.py` and `python src/plot.py` can also be run on their own.
 
 ---
 
