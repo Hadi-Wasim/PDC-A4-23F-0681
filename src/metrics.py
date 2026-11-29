@@ -10,6 +10,9 @@ time over the repeated runs:
     Serial fraction (Amdahl /
     Karp-Flatt metric)         f   = (1/S - 1/p) / (1 - 1/p)      (undefined for p = 1)
 
+Bonus - isoefficiency: estimates the problem size n needed to keep E >= 0.6
+as p doubles (see isoefficiency()).
+
 Run on its own:  python src/metrics.py
 """
 from __future__ import annotations
@@ -23,6 +26,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 SERIAL, PARALLEL = "pi_serial", "pi_parallel"
+TARGET_EFFICIENCY = 0.6
 
 
 # --------------------------------------------------------------------------
@@ -121,6 +125,89 @@ def to_markdown(df: pd.DataFrame) -> str:
 
 
 # --------------------------------------------------------------------------
+# Bonus: isoefficiency - problem size needed for E >= 0.6 as p doubles
+# --------------------------------------------------------------------------
+def isoefficiency(df: pd.DataFrame, target: float = TARGET_EFFICIENCY,
+                  extrapolate_to: int | None = None) -> pd.DataFrame:
+    """Estimate n_min(p) such that E(n, p) >= target.
+
+    Model (fitted by least squares on the measurements):
+        T_S(n)    = c * n                     useful work, linear in n
+        T_o(n, p) = alpha_p + beta_p * n      fixed + size-dependent overhead
+    Since E = T_S / (T_S + T_o),
+        E >= target  <=>  T_S >= K * T_o,   K = target / (1 - target)  (= 1.5)
+                     <=>  n >= K * alpha_p / (c - K * beta_p)          if c > K * beta_p
+    If c <= K * beta_p the overhead grows as fast as the work itself and no
+    problem size reaches the target at that p. As n -> infinity the
+    efficiency tends to E_max(p) = c / (c + beta_p).
+
+    Two estimates are reported:
+      n_min        full model (this machine, includes beta_p)
+      n_min_fixed  fixed overhead only (beta_p = 0): n >= K * alpha_p / c,
+                   the classic isoefficiency W = K * T_o for ideal cores whose
+                   per-sample speed does not drop as p grows.
+    alpha_p and beta_p are also fitted linearly in p so the next doubling of p
+    (beyond the measured range) can be extrapolated.
+    """
+    k = target / (1.0 - target)
+    ts = df.groupby("n")["T_S"].first()
+    c = float(np.sum(ts.index * ts.values) / np.sum(ts.index.values.astype(float) ** 2))
+
+    rows = []
+    for p, g in df[df.p > 1].groupby("p"):
+        beta, alpha = np.polyfit(g.n.astype(float), g.overhead, 1)
+        rows.append({"p": int(p), "alpha": alpha, "beta": beta, "extrapolated": False})
+    fit = pd.DataFrame(rows)
+
+    if extrapolate_to and len(fit) >= 2 and extrapolate_to > fit.p.max():
+        a1, a0 = np.polyfit(fit.p, fit.alpha, 1)
+        b1, b0 = np.polyfit(fit.p, fit.beta, 1)
+        p_new = int(extrapolate_to)
+        fit = pd.concat([fit, pd.DataFrame([{"p": p_new, "alpha": a0 + a1 * p_new,
+                                             "beta": b0 + b1 * p_new, "extrapolated": True}])],
+                        ignore_index=True)
+
+    def n_min(alpha, beta):
+        denom = c - k * beta
+        if denom <= 0:
+            return math.inf
+        return max(k * max(alpha, 0.0) / denom, 0.0)
+
+    fit["n_min"] = [n_min(a, b) for a, b in zip(fit.alpha, fit.beta)]
+    fit["n_min_fixed"] = [k * max(a, 0.0) / c for a in fit.alpha]
+    fit["e_max"] = [c / (c + b) if c + b > 0 else math.nan for b in fit.beta]
+    fit["c"] = c
+    return fit
+
+
+def format_isoefficiency(fit: pd.DataFrame, target: float = TARGET_EFFICIENCY,
+                         measured_max_n: int | None = None) -> str:
+    k = target / (1.0 - target)
+    c = fit.c.iloc[0]
+    lines = [f"Bonus - isoefficiency: problem size n needed to keep E >= {target:.2f} as p doubles",
+             f"  Fitted model: T_S = c*n (c = {c:.3e} s/sample),  T_o(n,p) = alpha_p + beta_p*n",
+             f"  E = T_S/(T_S + T_o) >= {target:.2f}  <=>  T_S >= {k:.2f}*T_o",
+             f"    A) this machine (full model):     n >= {k:.2f}*alpha_p / (c - {k:.2f}*beta_p)",
+             f"    B) fixed overhead only (beta = 0): n >= {k:.2f}*alpha_p / c   (classic W = K*T_o)",
+             f"  E_max = c/(c + beta_p) is the efficiency limit as n -> infinity at that p.",
+             f"  {'p':>4} {'alpha_p (s)':>12} {'beta_p (s/smpl)':>16} {'E_max':>6} "
+             f"{'A: n_min':>14} {'B: n_min':>14} {'B growth':>9}"]
+    prev = None
+    for r in fit.itertuples(index=False):
+        a_txt = "unreachable" if math.isinf(r.n_min) else f"{r.n_min:,.0f}"
+        growth = f"x{r.n_min_fixed / prev:.2f}" if prev else "-"
+        tag = "  (extrapolated)" if r.extrapolated else ""
+        lines.append(f"  {r.p:>4} {r.alpha:>12.4f} {r.beta:>16.3e} {r.e_max:>6.2f} "
+                     f"{a_txt:>14} {r.n_min_fixed:>14,.0f} {growth:>9}{tag}")
+        prev = r.n_min_fixed if r.n_min_fixed > 0 else None
+    if measured_max_n:
+        lines.append(f"  (largest measured n = {measured_max_n:,}; larger n_min values are extrapolations)")
+    lines.append(f"  'unreachable': c <= {k:.2f}*beta_p, i.e. E_max < {target:.2f} - the overhead grows as fast "
+                 "as the useful work, so no n reaches the target at that p on this machine.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
 def main(raw_path: Path | None = None, out_path: Path | None = None) -> pd.DataFrame:
     raw_path = Path(raw_path or ROOT / "results" / "raw_timings.csv")
     out_path = Path(out_path or ROOT / "results" / "metrics.csv")
@@ -135,6 +222,9 @@ def main(raw_path: Path | None = None, out_path: Path | None = None) -> pd.DataF
     print(format_table(df))
     print(f"  -> wrote {len(df)} (n, p) rows to {out_path}")
 
+    print()
+    fit = isoefficiency(df, extrapolate_to=2 * int(df.p.max()))
+    print(format_isoefficiency(fit, measured_max_n=int(df.n.max())))
     return df
 
 
