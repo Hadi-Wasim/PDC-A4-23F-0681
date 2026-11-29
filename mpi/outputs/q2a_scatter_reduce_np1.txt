@@ -5,4 +5,4 @@ Each process received 1000000 elements via MPI_Scatter
 Global sum (MPI_Reduce) = 500000500000
 Expected  N*(N+1)/2     = 500000500000
 Verification: PASS
-Elapsed time of parallel section (scatter + local sum + reduce): 0.005742 s
+Elapsed time of parallel section (scatter + local sum + reduce): 0.004078 s

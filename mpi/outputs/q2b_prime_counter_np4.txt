@@ -8,4 +8,4 @@ MPI_Bcast sent {a, b} = {2, 100000} in one call; chunk = 25000 numbers/process
 Total primes between 2 and 100000: 9592
 Serial Sieve of Eratosthenes check  : 9592 -> PASS
 Known value pi(100000) = 9592       : PASS
-Elapsed time (Bcast + local counting + Gather): 0.005666 s
+Elapsed time (Bcast + local counting + Gather): 0.003150 s

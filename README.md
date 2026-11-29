@@ -19,9 +19,10 @@ PDC-A4-23F-0681/
 │   └── plot.py          ← all figures + dashboard
 ├── results/
 │   ├── raw_timings.csv  ← workload, n, p, run, time_sec
-│   └── metrics.csv
+│   ├── metrics.csv
+│   └── terminal_main_skip_bench.png  ← screenshot of the analyzer's terminal output
 ├── figures/             ← all generated plots
-├── mpi/                 ← Q1 & Q2 MPI C programs, Makefile, run scripts, captured outputs
+├── mpi/                 ← Q1 & Q2 MPI C programs, Makefile, run scripts, output logs, screenshots
 ├── README.md
 ├── requirements.txt
 └── .gitignore
@@ -82,7 +83,12 @@ Optional flags: `--skip-bench` (reuse the existing raw timings), `--runs`, `--si
 
 ## Results
 
-Terminal output of `python src/main.py` (median of 5 runs per point):
+Screenshot of `python src/main.py --skip-bench` in Windows PowerShell. It recomputes the metrics, the
+isoefficiency estimate and every plot from the committed `results/raw_timings.csv`:
+
+![Terminal output of the analyzer](results/terminal_main_skip_bench.png)
+
+The same tables as text (from the terminal output of `python src/main.py`, median of 5 runs per point):
 
 ```text
 Parallel performance metrics - Monte-Carlo pi (median of 5 runs per point)
@@ -201,7 +207,12 @@ sudo apt install openmpi-bin libopenmpi-dev   # once (Linux / WSL)
 cd mpi && bash run_q1.sh                      # builds with make, runs every required config
 ```
 
-Captured outputs (rendered from the console logs in [`mpi/outputs/`](mpi/outputs)):
+Screenshots of the actual runs in a WSL Ubuntu terminal (the console text of each run is also saved in
+[`mpi/outputs/`](mpi/outputs)).
+
+**Build — all Q1 and Q2 programs compile with `-Wall -Wextra` and no warnings**
+
+![build](mpi/screenshots/mpi_build.png)
 
 | 1A, p = 4 | 1C, p = 3 |
 |---|---|
@@ -222,6 +233,8 @@ Captured outputs (rendered from the console logs in [`mpi/outputs/`](mpi/outputs
 ```bash
 cd mpi && bash run_q2.sh
 ```
+
+Screenshots of the actual runs in a WSL Ubuntu terminal:
 
 | 2A, p = 1 | 2A, p = 2 | 2A, p = 4 |
 |---|---|---|
