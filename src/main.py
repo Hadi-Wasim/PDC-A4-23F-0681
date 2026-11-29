@@ -5,6 +5,8 @@
 1. Benchmark   serial (T_S) and parallel (T_P) Monte-Carlo pi for every
                n in {10^6, 10^7, 10^8} and p in {1, 2, 4, 8}, 5 runs each
                -> results/raw_timings.csv  (workload, n, p, run, time_sec)
+2. Metrics     speedup, efficiency, cost, overhead, serial fraction
+               -> results/metrics.csv + table in the terminal   (metrics.py)
 
 Useful options:  --skip-bench (reuse raw_timings.csv), --runs, --sizes, --procs
 """
@@ -58,7 +60,7 @@ def run_benchmarks(sizes: list[int], procs: list[int], runs: int, seed: int) -> 
               [("pi_parallel", n, p) for n in sizes for p in procs]
     order_rng = random.Random(seed)
 
-    print(f"[1/1] Benchmarking Monte-Carlo pi  (sizes={sizes}, p={procs}, runs={runs})")
+    print(f"[1/2] Benchmarking Monte-Carlo pi  (sizes={sizes}, p={procs}, runs={runs})")
     print(f"  starting and warming up worker pools for p = {procs} ...")
     pools = {p: Pool(processes=p) for p in procs}
     try:
@@ -128,6 +130,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     raw_csv = args.results_dir / "raw_timings.csv"
+    metrics_csv = args.results_dir / "metrics.csv"
 
     print("=" * 78)
     print(" Parallel Performance Analyzer - Option 3: Monte-Carlo estimation of pi")
@@ -138,7 +141,7 @@ def main() -> None:
     if args.skip_bench:
         if not raw_csv.exists():
             sys.exit(f"--skip-bench given but {raw_csv} does not exist")
-        print(f"[1/1] Skipping benchmark, reusing {display_path(raw_csv)}")
+        print(f"[1/2] Skipping benchmark, reusing {display_path(raw_csv)}")
     else:
         sizes = sorted({int(s) for s in args.sizes})
         procs = sorted(set(args.procs))
@@ -147,6 +150,12 @@ def main() -> None:
         write_raw_csv(rows, raw_csv)
         print(f"  benchmark finished in {time.perf_counter() - t0:.1f} s")
 
+    # Imported here (not at module top) so spawned pool workers, which
+    # re-import this file, do not pay for loading pandas.
+    import metrics
+
+    print("\n[2/2] Computing metrics")
+    metrics.main(raw_csv, metrics_csv)
     print("\nDone.")
 
 
